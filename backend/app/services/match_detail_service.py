@@ -1,5 +1,6 @@
 import os
 import aiohttp
+from app.services.riot_client import get_json
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -20,13 +21,8 @@ async def _fetch_raw_match(match_id: str) -> dict:
     )
     headers = {"X-Riot-Token": RIOT_API_KEY}
 
-    async with aiohttp.ClientSession() as session:
-        async with session.get(url, headers=headers) as response:
-            if response.status == 403:
-                raise PermissionError("Riot API key is invalid or expired.")
-            if response.status != 200:
-                raise RuntimeError(f"Riot API error: {response.status}")
-            return await response.json()
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as session:
+        return await get_json(session, url, headers)
 
 
 def _extract_matchup_data(raw_data: dict, puuid: str, match_id: str) -> dict | None:

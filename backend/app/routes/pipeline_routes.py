@@ -19,7 +19,7 @@ async def get_player_champions(
 async def get_player(
     game_name: str,
     tag_line: str,
-    match_count: int = Query(default=20, ge=1, le=100),
+    match_count: int = Query(default=200, ge=1, le=200),
     pool: Pool = Depends(get_pool),
 ):
     return await handle_run_pipeline(game_name, tag_line, pool, match_count)

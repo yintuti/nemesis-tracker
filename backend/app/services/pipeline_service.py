@@ -1,4 +1,5 @@
 import aiomysql
+import logging
 from app.services.summoner_service import get_or_create_summoner
 from app.services.match_service import fetch_match_ids
 from app.services.match_detail_service import fetch_match_detail
@@ -9,7 +10,7 @@ async def run_pipeline(
     game_name: str,
     tag_line: str,
     pool: aiomysql.Pool,
-    match_count: int = 20,
+    match_count: int = 200,
 ) -> dict:
     """
     Main endpoint orchestration:
@@ -25,6 +26,10 @@ async def run_pipeline(
 
     # Step 2: Match IDs
     match_ids = await fetch_match_ids(puuid, count=match_count)
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cursor:
+            await cursor.execute("SELECT match_id FROM match_history WHERE puuid = %s", (puuid,))
+            stored_ids = {row["match_id"] for row in await cursor.fetchall()}
 
     # Step 3: Process each match
     results = {
@@ -34,6 +39,9 @@ async def run_pipeline(
     }
 
     for match_id in match_ids:
+        if match_id in stored_ids:
+            results["skipped"] += 1
+            continue
         try:
             detail = await fetch_match_detail(match_id, puuid)
             if detail is None:
@@ -47,7 +55,10 @@ async def run_pipeline(
             else:
                 results["skipped"] += 1
 
+        except PermissionError:
+            raise
         except Exception:
+            logging.getLogger(__name__).exception("Failed importing match %s", match_id)
             results["failed"] += 1
             continue
 

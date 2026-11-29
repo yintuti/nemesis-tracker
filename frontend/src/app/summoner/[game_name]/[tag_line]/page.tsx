@@ -57,6 +57,7 @@ type Summoner = {
   game_name: string;
   tag_line: string;
   puuid: string;
+  profile_icon_id?: number;
 };
 
 type PipelineStats = {
@@ -151,6 +152,7 @@ export default function SummonerPage() {
   const tagLine = decodeURIComponent(params.tag_line as string);
 
   const [loading, setLoading] = useState(true);
+  const [profileIconFailed, setProfileIconFailed] = useState(false);
   const [loadingStep, setLoadingStep] = useState(0);
   const [progress, setProgress] = useState(0);
   const [errorKey, setErrorKey] = useState<SummonerErrorKey | null>(null);
@@ -187,17 +189,18 @@ export default function SummonerPage() {
 
     async function fetchAll() {
       try {
-        const pipelineRes = await fetch(`${API}/player/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`);
-        if (!pipelineRes.ok) throw new Error('summonerNotFound');
+        const pipelineRes = await fetch(`${API}/player/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`, { signal: AbortSignal.timeout(250_000) });
+        if (!pipelineRes.ok) throw new Error(pipelineRes.status === 404 ? 'summonerNotFound' : 'loadFailed');
         const pipelineData = await pipelineRes.json();
         setPipeline(pipelineData);
 
         const puuid = pipelineData.summoner.puuid;
 
         const [nemesisRes, championsRes] = await Promise.all([
-          fetch(`${API}/nemesis/${puuid}`),
-          fetch(`${API}/player/champions/${puuid}`),
+          fetch(`${API}/nemesis/${puuid}`, { signal: AbortSignal.timeout(30_000) }),
+          fetch(`${API}/player/champions/${puuid}`, { signal: AbortSignal.timeout(30_000) }),
         ]);
+        if (!nemesisRes.ok || !championsRes.ok) throw new Error('loadFailed');
 
         const nemesisData = await nemesisRes.json();
         const championsData = await championsRes.json();
@@ -371,12 +374,23 @@ export default function SummonerPage() {
 
       <div className="dash-content">
         <header className="dash-header">
+          <div className="dashboard-nav">
           <Link href="/" className="back-link"><span aria-hidden="true">&larr;</span> {t.common.back}</Link>
+          <h1 className="dashboard-title">Nemesis Tracker</h1>
+          </div>
           <div className="summoner-info">
+            <div className="profile-avatar">
+              {summoner?.profile_icon_id != null && !profileIconFailed ? (
+                <Image src={`https://ddragon.leagueoflegends.com/cdn/${dataDragonVersion}/img/profileicon/${summoner.profile_icon_id}.png`} alt={summoner.game_name} width={88} height={88} unoptimized onError={() => setProfileIconFailed(true)} />
+              ) : <span>{summoner?.game_name?.slice(0, 2).toUpperCase()}</span>}
+            </div>
+            <div className="profile-identity">
             <h2 className="summoner-name">{summoner?.game_name}<span className="summoner-tag">#{summoner?.tag_line}</span></h2>
-            <p className="summoner-meta">
-              {totalMatches} {dashboard.matchesAnalyzed} &middot; {dashboard.overallWinRate}: <span className={overallWinrate >= 50 ? 'wr-positive' : 'wr-negative'}>{overallWinrate}%</span>
-            </p>
+            </div>
+            <div className="profile-stats">
+              <div className="queue-summary"><span className="profile-queue">SOLO · DUO</span><strong>{totalMatches}</strong><span>{dashboard.matchesAnalyzed}</span></div>
+              <div><strong className={overallWinrate >= 50 ? 'wr-positive' : 'wr-negative'}>{overallWinrate}%</strong><span>{dashboard.overallWinRate}</span><p className="summoner-meta">{formatCompactRecord(champions.reduce((sum, c) => sum + c.wins, 0), champions.reduce((sum, c) => sum + c.losses, 0), language)}</p></div>
+            </div>
           </div>
         </header>
 
@@ -395,7 +409,7 @@ export default function SummonerPage() {
                 <p className="champ-name">{topNemesis.champion}</p>
                 <p className="champ-class">{getChampionClassLabel(topNemesis.class, language)}</p>
                 <p className="champ-wr wr-negative">{topNemesis.winrate}% {t.common.winRate}</p>
-                <p className="champ-record">{formatRecord(topNemesis.wins, topNemesis.losses, language)}</p>
+                <p className="champ-record">{formatCompactRecord(topNemesis.wins, topNemesis.losses, language)}</p>
               </>
             ) : <p className="no-data">{t.common.noData}</p>}
             <span className="card-hint">{dashboard.clickRanking}</span>
@@ -415,7 +429,7 @@ export default function SummonerPage() {
                 <p className="champ-name">{bestChamp.opponent_champion}</p>
                 <p className="champ-class">{getChampionClassLabel(bestChamp.class, language)}</p>
                 <p className="champ-wr wr-positive">{bestChamp.winrate}% {t.common.winRate}</p>
-                <p className="champ-record">{formatRecord(bestChamp.wins, bestChamp.losses, language)}</p>
+                <p className="champ-record">{formatCompactRecord(bestChamp.wins, bestChamp.losses, language)}</p>
               </>
             ) : <p className="no-data">{t.common.noData}</p>}
             <span className="card-hint">{dashboard.clickRanking}</span>
@@ -596,6 +610,7 @@ function Style() {
       * { box-sizing: border-box; margin: 0; padding: 0; }
 
       .loading-root, .dash-root {
+        font-variant-numeric: lining-nums tabular-nums;
         min-height: 100vh;
         background: #030A0F;
         position: relative;
@@ -980,7 +995,71 @@ function Style() {
       .no-data { color: #3A3935; font-size: 0.8rem; }
       .empty-state { color: #5B5A56; font-size: 0.8rem; padding: 1rem; }
 
+      .dash-content { max-width: 1200px; gap: 1.75rem; padding-top: 2.5rem; }
+      .dash-header { gap: 1.25rem; }
+      .dashboard-nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .75rem; }
+      .dashboard-title { grid-column: 2; font-family: 'Cinzel', serif; font-size: clamp(1rem, 2.4vw, 1.6rem); letter-spacing: .12em; color: #d9b66d; text-align: center; }
+      .back-link { color: #a6b3bd; width: fit-content; }
+      .summoner-info {
+        display: flex; align-items: center; gap: 1.5rem; padding: 2rem;
+        background: radial-gradient(ellipse at top right, #24435188, transparent 65%), linear-gradient(120deg, #152531, #0c151f);
+        border: 1px solid #c89b3c45; border-top: 3px solid #c89b3c;
+        border-radius: 10px; box-shadow: 0 14px 40px #0004;
+      }
+      .profile-avatar { width: 96px; height: 96px; flex-shrink: 0; padding: 3px; border: 1px solid #c89b3c; border-radius: 12px; background: #09131d; display: grid; place-items: center; color: #dfc38b; font-size: 1.75rem; }
+      .profile-avatar :global(img) { border-radius: 8px; }
+      .profile-identity { min-width: 0; }
+      .profile-queue { flex-shrink: 0; color: #b5c6d2; font-size: .7rem; letter-spacing: .16em; padding: .6rem .9rem; border: 1px solid #819cb33b; border-radius: 5px; background: #0a162066; }
+      .summoner-name { overflow-wrap: anywhere; }
+      .summoner-tag { display: inline-block; margin-left: .4rem; color: #91a4b4; }
+      .summoner-meta { margin-top: .6rem; color: #b8c5ce; }
+      .profile-stats { margin-left: auto; display: flex; align-items: center; gap: 2rem; padding-left: 2rem; border-left: 1px solid #ffffff18; flex-shrink: 0; }
+      .profile-stats div { display: flex; flex-direction: column; align-items: center; gap: .5rem; text-align: center; }
+      .profile-stats .summoner-meta { margin-top: 0; }
+      .profile-stats strong { font-size: 1.8rem; }
+      .profile-stats span { font-size: .7rem; color: #a6b3bd; }
+      .spotlight-card { border-radius: 10px; padding-bottom: 2.5rem; box-shadow: 0 8px 24px #0003; }
+      .nemesis-card { background: radial-gradient(ellipse at top, #8b3d4528, transparent 75%), #0d1924; border-top: 2px solid #bc6268; }
+      .best-card { background: radial-gradient(ellipse at top, #3d8b6b28, transparent 75%), #0d1924; border-top: 2px solid #69ae8b; }
+      .card-eyebrow, .champ-class, .champ-record, .card-hint { color: #a8b7c2; }
+      .wr-positive { color: #73c49c; }
+      .wr-negative { color: #e58588; }
+      .class-section, .played-section, .list-section, .matchup-section {
+        padding: 1.5rem; border: 1px solid #819cb327; border-radius: 10px;
+        background: linear-gradient(140deg, #11202deb, #0a141feb); box-shadow: 0 8px 24px #0002;
+      }
+      .section-title { display: flex; align-items: center; gap: 1rem; font-size: .9rem; letter-spacing: .1em; }
+      .section-title::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #c89b3c55, transparent); }
+      .class-grid { max-width: none; }
+      .class-card, .played-card { border-radius: 7px; background: linear-gradient(145deg, #1b2d3d, #101d29); border-color: #819cb32e; }
+      .class-name, .class-record, .played-record, .list-class, .list-record, .filter-field span, .empty-state, .no-data { color: #a8b7c2; }
+      .class-bar-track, .list-bar-track { height: 6px; margin-top: .4rem; background: #ffffff12; }
+      .played-grid { gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); }
+      .played-card { padding: 1.2rem .75rem; transition: background .2s, border-color .2s, transform .2s; }
+      .played-card:hover { transform: translateY(-3px); background: #203447; }
+      .played-card.active { background: #293329; border-color: #d6b369; box-shadow: inset 0 -3px #c89b3c; }
+      .played-name { font-size: .8rem; }
+      .played-icon { border-radius: 10px; }
+      .list-row { border-radius: 6px; background: #162635; }
+      .list-row:nth-child(even) { background: #11202d; }
+      .filter-bar { border-radius: 7px; background: #08131d88; }
+      .segment-button { color: #a8b7c2; }
+      @media (max-width: 900px) {
+        .summoner-info { flex-wrap: wrap; }
+        .profile-stats { width: 100%; margin-left: 0; padding: 1rem 0 0; border-left: 0; border-top: 1px solid #ffffff18; }
+      }
       @media (max-width: 600px) {
+        .dash-content { padding: 3.5rem 1rem 2rem; gap: 1.25rem; }
+        .summoner-info { padding: 1.25rem; gap: 1rem; }
+        .profile-avatar { width: 64px; height: 64px; }
+        .profile-avatar :global(img) { width: 56px; height: 56px; }
+        .profile-identity { flex: 1; }
+        .profile-queue { margin-left: 0; }
+        .dashboard-nav { grid-template-columns: 1fr auto 1fr; gap: .4rem; }
+        .dashboard-nav .back-link { font-size: .6rem; letter-spacing: 0; }
+        .summoner-name { font-size: 1.25rem; }
+        .class-section, .played-section, .list-section, .matchup-section { padding: 1rem; }
+        .list-row { padding: .6rem; gap: .5rem; }
         .spotlight-section { grid-template-columns: 1fr; }
         .filter-field, .filter-sort { width: 100%; min-width: 0; }
         .class-grid { grid-template-columns: 1fr; max-width: none; }

@@ -1,4 +1,6 @@
 import os
+import asyncio
+import logging
 import aiohttp
 import aiomysql
 from dotenv import load_dotenv
@@ -23,6 +25,19 @@ async def get_or_create_summoner(
     """
     puuid = await _fetch_puuid_from_riot(game_name, tag_line)
     summoner = await _upsert_summoner(puuid, game_name, tag_line, pool)
+    # Cosmetic data must never delay or prevent the match import.
+    platform = os.getenv("RIOT_PLATFORM", "br1")
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=5)) as session:
+            async with session.get(
+                f"https://{platform}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/{puuid}",
+                headers={"X-Riot-Token": RIOT_API_KEY},
+            ) as response:
+                if response.status == 200:
+                    profile = await response.json()
+                    summoner["profile_icon_id"] = profile.get("profileIconId")
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        logging.getLogger(__name__).warning("Profile icon temporarily unavailable")
     return summoner
 
 
