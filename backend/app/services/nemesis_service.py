@@ -1,5 +1,5 @@
 import aiomysql
-from app.data.champion_loader import get_champion_class
+from app.data.champion_loader import ensure_champion_classes, get_champion_class
 
 
 async def get_nemesis_data(puuid: str, pool: aiomysql.Pool) -> dict:
@@ -26,6 +26,7 @@ async def get_nemesis_data(puuid: str, pool: aiomysql.Pool) -> dict:
     if not matchups:
         return {"nemesis": None, "class_stats": [], "champion_stats": []}
 
+    await ensure_champion_classes([m["opponent_champion"] for m in matchups])
     nemesis = matchups[0]
 
     class_totals: dict[str, dict] = {}
@@ -89,6 +90,7 @@ async def get_matchups_by_champion_played(puuid: str, champion: str, pool: aiomy
                 (puuid, champion),
             )
             rows = await cursor.fetchall()
+            await ensure_champion_classes([r["opponent_champion"] for r in rows])
             return [
                 {**r, "class": get_champion_class(r["opponent_champion"])}
                 for r in rows

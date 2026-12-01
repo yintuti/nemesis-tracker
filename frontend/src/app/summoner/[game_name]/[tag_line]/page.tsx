@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -166,13 +166,31 @@ export default function SummonerPage() {
   const [matchupsError, setMatchupsError] = useState(false);
   const [listMode, setListMode] = useState<'worst' | 'best' | null>(null);
   const [rankingClassFilter, setRankingClassFilter] = useState(ALL_FILTER_VALUE);
-  const [rankingResultFilter, setRankingResultFilter] = useState<ResultFilter>('all');
   const [rankingSort, setRankingSort] = useState<SortMode>('games');
   const [matchupClassFilter, setMatchupClassFilter] = useState(ALL_FILTER_VALUE);
   const [matchupResultFilter, setMatchupResultFilter] = useState<ResultFilter>('all');
   const [matchupSort, setMatchupSort] = useState<SortMode>('games');
   const { language, t, toggleLanguage } = useLanguage();
   const dashboard = t.summoner;
+  const spotlightRef = useRef<HTMLElement>(null);
+  const worstCardRef = useRef<HTMLButtonElement>(null);
+  const bestCardRef = useRef<HTMLButtonElement>(null);
+
+  function toggleRanking(mode: 'worst' | 'best') {
+    setRankingClassFilter(ALL_FILTER_VALUE);
+    setRankingSort(mode);
+    setListMode(listMode === mode ? null : mode);
+  }
+
+  function returnToSpotlight(close = false) {
+    const card = listMode === 'best' ? bestCardRef.current : worstCardRef.current;
+    if (close) setListMode(null);
+    card?.focus({ preventScroll: true });
+    spotlightRef.current?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      block: 'start',
+    });
+  }
 
   useEffect(() => {
     let step = 0;
@@ -336,12 +354,15 @@ export default function SummonerPage() {
   const classStats = nemesis?.class_stats || [];
   const globalMatchups = (nemesis?.champion_stats || []).filter((matchup) => getMatchupTotal(matchup) > 0);
   const bestChamp = [...globalMatchups].sort((a, b) => compareMatchups(a, b, 'best'))[0];
-  const rankingClassOptions = getClassOptions(globalMatchups);
+  const rankingMatchups = globalMatchups.filter((matchup) =>
+    listMode === 'best' ? matchup.wins >= matchup.losses : matchup.wins <= matchup.losses,
+  );
+  const rankingClassOptions = getClassOptions(rankingMatchups);
   const matchupClassOptions = getClassOptions(selectedChampionMatchups);
   const filteredRankingMatchups = filterAndSortMatchups(
-    globalMatchups,
+    rankingMatchups,
     rankingClassFilter,
-    rankingResultFilter,
+    'all',
     rankingSort,
   );
   const filteredSelectedChampionMatchups = filterAndSortMatchups(
@@ -355,11 +376,12 @@ export default function SummonerPage() {
     worst: dashboard.filters.worstWinRate,
     best: dashboard.filters.bestWinRate,
   };
-  const rankingTitle = rankingSort === 'games'
-    ? dashboard.gamesRanking
-    : rankingSort === 'best'
-      ? dashboard.bestRanking
-      : dashboard.worstRanking;
+  const rankingTitle = listMode === 'best' ? dashboard.positiveRanking : dashboard.negativeRanking;
+  const rankingSortLabels: Record<SortMode, string> = {
+    games: dashboard.filters.mostGames,
+    worst: dashboard.lowestFirst,
+    best: dashboard.highestFirst,
+  };
 
   return (
     <div className="dash-root">
@@ -394,13 +416,14 @@ export default function SummonerPage() {
           </div>
         </header>
 
-        <section className="spotlight-section">
-          <div
-            className="spotlight-card nemesis-card"
-            onClick={() => {
-              setRankingSort('worst');
-              setListMode(listMode === 'worst' ? null : 'worst');
-            }}
+        <section className="spotlight-section" ref={spotlightRef}>
+          <button
+            type="button"
+            ref={worstCardRef}
+            className={`spotlight-card nemesis-card ${listMode === 'worst' ? 'selected' : ''}`}
+            aria-expanded={listMode === 'worst'}
+            aria-controls={listMode ? 'matchup-ranking' : undefined}
+            onClick={() => toggleRanking('worst')}
           >
             <span className="card-eyebrow">{dashboard.mortalEnemy}</span>
             {topNemesis ? (
@@ -412,15 +435,16 @@ export default function SummonerPage() {
                 <p className="champ-record">{formatCompactRecord(topNemesis.wins, topNemesis.losses, language)}</p>
               </>
             ) : <p className="no-data">{t.common.noData}</p>}
-            <span className="card-hint">{dashboard.clickRanking}</span>
-          </div>
+            <span className="card-hint">{listMode === 'worst' ? <><span aria-hidden="true">&#10003; </span>{dashboard.selectedRanking}</> : dashboard.clickRanking}</span>
+          </button>
 
-          <div
-            className="spotlight-card best-card"
-            onClick={() => {
-              setRankingSort('best');
-              setListMode(listMode === 'best' ? null : 'best');
-            }}
+          <button
+            type="button"
+            ref={bestCardRef}
+            className={`spotlight-card best-card ${listMode === 'best' ? 'selected' : ''}`}
+            aria-expanded={listMode === 'best'}
+            aria-controls={listMode ? 'matchup-ranking' : undefined}
+            onClick={() => toggleRanking('best')}
           >
             <span className="card-eyebrow">{dashboard.bestWinRate}</span>
             {bestChamp ? (
@@ -432,13 +456,28 @@ export default function SummonerPage() {
                 <p className="champ-record">{formatCompactRecord(bestChamp.wins, bestChamp.losses, language)}</p>
               </>
             ) : <p className="no-data">{t.common.noData}</p>}
-            <span className="card-hint">{dashboard.clickRanking}</span>
-          </div>
+            <span className="card-hint">{listMode === 'best' ? <><span aria-hidden="true">&#10003; </span>{dashboard.selectedRanking}</> : dashboard.clickRanking}</span>
+          </button>
         </section>
 
         {listMode && (
-          <section className="list-section">
-            <h3 className="section-title">{rankingTitle}</h3>
+          <section className={`list-section ranking-panel mode-${listMode}`} id="matchup-ranking" aria-labelledby="ranking-title">
+            <div className="ranking-navigation">
+              <div className="ranking-heading">
+                <h3 id="ranking-title">{listMode === 'best' ? dashboard.bestWinRate : dashboard.mortalEnemy}</h3>
+                <span className="ranking-scope">{rankingTitle}</span>
+              </div>
+              <div className="ranking-actions">
+                <button type="button" className="ranking-action" title={dashboard.backToSpotlight} aria-label={dashboard.backToSpotlight} onClick={() => returnToSpotlight()}>
+                  <span aria-hidden="true">&uarr;</span>
+                  <span className="ranking-tooltip">{dashboard.backToSpotlight}</span>
+                </button>
+                <button type="button" className="ranking-action" title={dashboard.closeRanking} aria-label={dashboard.closeRanking} onClick={() => returnToSpotlight(true)}>
+                  <span aria-hidden="true">&times;</span>
+                  <span className="ranking-tooltip">{dashboard.closeRanking}</span>
+                </button>
+              </div>
+            </div>
             <div className="filter-bar">
               <label className="filter-field">
                 <span>{dashboard.filters.class}</span>
@@ -452,15 +491,6 @@ export default function SummonerPage() {
                 </select>
               </label>
 
-              <label className="filter-field">
-                <span>{dashboard.filters.result}</span>
-                <select className="filter-select" value={rankingResultFilter} onChange={(event) => setRankingResultFilter(event.target.value as ResultFilter)}>
-                  <option value="all">{dashboard.filters.allResults}</option>
-                  <option value="winning">{dashboard.filters.winning}</option>
-                  <option value="losing">{dashboard.filters.losing}</option>
-                </select>
-              </label>
-
               <div className="filter-field filter-sort">
                 <span>{dashboard.filters.sort}</span>
                 <div className="segmented-control">
@@ -471,7 +501,7 @@ export default function SummonerPage() {
                       className={`segment-button ${rankingSort === mode ? 'active' : ''}`}
                       onClick={() => setRankingSort(mode)}
                     >
-                      {sortLabels[mode]}
+                      {rankingSortLabels[mode]}
                     </button>
                   ))}
                 </div>
@@ -614,7 +644,7 @@ function Style() {
         min-height: 100vh;
         background: #030A0F;
         position: relative;
-        overflow-x: hidden;
+        overflow-x: clip;
         font-family: 'Raleway', sans-serif;
         color: #F0E6D3;
       }
@@ -766,6 +796,10 @@ function Style() {
       }
 
       .spotlight-card {
+        font: inherit;
+        color: inherit;
+        text-align: center;
+        min-width: 0;
         background: rgba(10,20,30,0.8);
         border: 1px solid rgba(200,155,60,0.15);
         border-radius: 2px;
@@ -783,6 +817,54 @@ function Style() {
         border-color: rgba(200,155,60,0.4);
         box-shadow: 0 0 30px rgba(200,155,60,0.05);
       }
+
+      .spotlight-section { scroll-margin-top: 1rem; }
+      .spotlight-card:focus-visible, .ranking-action:focus-visible {
+        outline: 2px solid #c89b3c;
+        outline-offset: 3px;
+      }
+      .ranking-navigation {
+        position: sticky;
+        top: 3.5rem;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        padding: .75rem 0;
+        margin-bottom: .75rem;
+        background: #101f2b;
+        border-bottom: 1px solid #819cb33b;
+      }
+      .ranking-actions { display: flex; flex-shrink: 0; gap: .5rem; }
+      .ranking-action {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border: 1px solid #819cb34d;
+        border-radius: 5px;
+        background: #162635;
+        color: #e0c58b;
+        font-size: 1.5rem;
+        cursor: pointer;
+      }
+      .ranking-action:hover { background: #253b4b; border-color: #c89b3c; }
+      .ranking-tooltip {
+        display: none;
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        padding: .5rem .65rem;
+        border: 1px solid #819cb34d;
+        border-radius: 4px;
+        background: #08131d;
+        color: #f0e6d3;
+        font: 600 .75rem 'Raleway', sans-serif;
+        white-space: nowrap;
+      }
+      .ranking-action:hover .ranking-tooltip,
+      .ranking-action:focus-visible .ranking-tooltip { display: block; }
 
       .card-eyebrow {
         font-size: 0.7rem;
@@ -1044,6 +1126,18 @@ function Style() {
       .list-row:nth-child(even) { background: #11202d; }
       .filter-bar { border-radius: 7px; background: #08131d88; }
       .segment-button { color: #a8b7c2; }
+      .nemesis-card.selected { border-color: #e58588; box-shadow: inset 0 0 0 1px #e58588, 0 8px 24px #0003; }
+      .best-card.selected { border-color: #73c49c; box-shadow: inset 0 0 0 1px #73c49c, 0 8px 24px #0003; }
+      .nemesis-card.selected .card-hint { color: #e58588; font-weight: 700; }
+      .best-card.selected .card-hint { color: #73c49c; font-weight: 700; }
+      .ranking-panel.mode-worst { --ranking-accent: #e58588; }
+      .ranking-panel.mode-best { --ranking-accent: #73c49c; }
+      .ranking-panel { border-top: 3px solid var(--ranking-accent); }
+      .ranking-heading { display: flex; flex-direction: column; gap: .35rem; flex: 1; min-width: 0; }
+      .ranking-heading h3 { font: 700 .9rem 'Cinzel', serif; color: var(--ranking-accent); letter-spacing: 0; }
+      .ranking-scope { font-size: .75rem; line-height: 1.5; color: #b8c5ce; }
+      .ranking-panel .segment-button { padding: .5rem; letter-spacing: 0; line-height: 1.4; }
+      .ranking-panel .segment-button.active { color: var(--ranking-accent); background: #ffffff0d; box-shadow: inset 0 -2px var(--ranking-accent); }
       @media (max-width: 900px) {
         .summoner-info { flex-wrap: wrap; }
         .profile-stats { width: 100%; margin-left: 0; padding: 1rem 0 0; border-left: 0; border-top: 1px solid #ffffff18; }

@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from app.data.champion_loader import UnknownChampionError, refresh_champion_catalog
 from app.config.database import connect_db, disconnect_db
 from app.routes.summoner_routes import router as summoner_router
 from app.routes.match_routes import router as match_router
@@ -11,6 +13,7 @@ import os
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await refresh_champion_catalog()
     await connect_db()
     yield
     await disconnect_db()
@@ -22,6 +25,11 @@ app = FastAPI(
     description="League of Legends data platform",
     lifespan=lifespan,
 )
+
+@app.exception_handler(UnknownChampionError)
+async def unknown_champion_handler(request, exc: UnknownChampionError):
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
 
 app.add_middleware(
     CORSMiddleware,
