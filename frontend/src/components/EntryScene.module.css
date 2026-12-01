@@ -1,0 +1,53 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Raleway:wght@400;500;600;700&display=swap');
+
+.scene {
+  --entry-header: 88px;
+  --entry-footer: 68px;
+  min-height: 100svh;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  color: #e5edf0;
+  background: #070f13;
+  font-family: 'Raleway', sans-serif;
+}
+.scene::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  inset: var(--entry-header) 0 var(--entry-footer);
+  background: url('/rift-map.png') center / min(720px, 90vw, calc(100svh - var(--entry-header) - var(--entry-footer) - 48px)) auto no-repeat;
+  opacity: .16;
+  filter: saturate(.65);
+}
+.scene::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(180deg, #070f13e8 0%, #070f1380 35%, #070f13a0 65%, #070f13f5 100%);
+}
+.header, .footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 2.5rem;
+}
+.header { min-height: 88px; padding-right: 4.5rem; border-bottom: 1px solid #b9c9c51c; }
+.brand { font: 700 1rem 'Cinzel', serif; color: #dfbd73; text-decoration: none; }
+.brand span { color: #b9c9ce; font: 600 .65rem 'Raleway', sans-serif; margin-left: .5rem; }
+.game { color: #91a5aa; font-size: .65rem; }
+.content { flex: 1; width: min(100%, 720px); margin: auto; padding: 4rem 2rem 5rem; display: flex; flex-direction: column; justify-content: center; }
+.footer { min-height: 68px; border-top: 1px solid #b9c9c51c; color: #98aaaf; font-size: .6rem; }
+@media (max-width: 600px) {
+  .scene { --entry-header: 72px; }
+  .header, .footer { margin: 0 1.25rem; }
+  .header { min-height: 72px; }
+  .game { display: none; }
+  .brand { font-size: .85rem; }
+  .brand span { font-size: .55rem; margin-left: .25rem; }
+  .content { padding: 3rem 1.25rem; }
+  .footer { font-size: .55rem; }
+}

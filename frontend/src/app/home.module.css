@@ -1,0 +1,26 @@
+.intro { text-align: center; }
+.eyebrow { display: block; color: #d3bc87; font-size: .75rem; font-weight: 600; text-transform: uppercase; }
+.title { margin-top: 1rem; font: 900 72px/1.15 'Cinzel', serif; color: #e2bd6e; letter-spacing: 0; text-shadow: 0 3px 12px #0008; }
+.divider { display: flex; align-items: center; gap: .8rem; width: 140px; margin: 1.6rem auto; }
+.divider::before, .divider::after { content: ''; height: 1px; flex: 1; background: #c6a56866; }
+.divider span { width: 6px; height: 6px; transform: rotate(45deg); background: #d7b872; }
+.subtitle { font-size: .95rem; line-height: 1.9; color: #bccbd0; }
+.form { margin-top: 2.75rem; width: 100%; }
+.label { display: block; color: #d8e2e5; font-size: .65rem; font-weight: 700; margin-bottom: .7rem; }
+.searchBox { display: flex; align-items: stretch; padding: 6px; background: #101e25; border: 1px solid #b1c4c44d; border-radius: 7px; box-shadow: 0 12px 36px #0004; transition: border-color .2s; }
+.searchBox:focus-within { border-color: #d8b66a; outline: 2px solid #d8b66a22; outline-offset: 3px; }
+.input { width: 100%; min-width: 0; padding: .85rem 1rem; font: 500 1rem 'Raleway', sans-serif; color: #f1f4f5; background: transparent; border: 0; outline: none; }
+.input::placeholder { color: #91a6ad; opacity: 1; }
+.button { flex-shrink: 0; display: flex; align-items: center; gap: 1.5rem; border: 1px solid #e0c68c; border-radius: 4px; padding: 0 1.25rem; background: #d7b46b; color: #101719; font: 700 .85rem 'Raleway', sans-serif; cursor: pointer; }
+.button span { font-size: 1.25rem; }
+.button:hover { background: #edcf90; }
+.button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.invalid { border-color: #e58588; }
+.feedback { min-height: 2.75rem; padding-top: .75rem; color: #ffb0b2; font-size: .8rem; }
+@media (max-width: 600px) {
+  .title { font-size: 44px; }
+  .subtitle { font-size: .85rem; }
+  .input { font-size: 16px; padding: .8rem .6rem; }
+  .button { gap: .5rem; padding: 0 .8rem; font-size: .8rem; }
+  .form { margin-top: 2rem; }
+}

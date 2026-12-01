@@ -5,11 +5,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { LanguageToggle } from '@/components/LanguageToggle';
+import { ProfileLoading } from '@/components/ProfileLoading';
 import {
   formatCompactRecord,
   formatRecord,
   getChampionClassLabel,
-  type LoadingStepKey,
   type SummonerErrorKey,
   useLanguage,
 } from '@/i18n';
@@ -17,13 +17,6 @@ import {
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const FALLBACK_DDRAGON_VERSION = '15.24.1';
 const ALL_FILTER_VALUE = 'all';
-
-const LOADING_STEPS: LoadingStepKey[] = [
-  'locatingSummoner',
-  'analyzingMatches',
-  'calculatingNemeses',
-  'preparingDashboard',
-];
 
 const CHAMPION_IMAGE_OVERRIDES: Record<string, string> = {
   BelVeth: 'Belveth',
@@ -154,7 +147,6 @@ export default function SummonerPage() {
   const [loading, setLoading] = useState(true);
   const [profileIconFailed, setProfileIconFailed] = useState(false);
   const [loadingStep, setLoadingStep] = useState(0);
-  const [progress, setProgress] = useState(0);
   const [errorKey, setErrorKey] = useState<SummonerErrorKey | null>(null);
   const [dataDragonVersion, setDataDragonVersion] = useState(FALLBACK_DDRAGON_VERSION);
   const [pipeline, setPipeline] = useState<PipelineData | null>(null);
@@ -193,30 +185,22 @@ export default function SummonerPage() {
   }
 
   useEffect(() => {
-    let step = 0;
-    const stepInterval = setInterval(() => {
-      step++;
-      if (step < LOADING_STEPS.length) setLoadingStep(step);
-    }, 800);
-
-    let prog = 0;
-    const progInterval = setInterval(() => {
-      prog += 1;
-      if (prog <= 90) setProgress(prog);
-    }, 30);
+    const controller = new AbortController();
+    let finishTimer: ReturnType<typeof setTimeout>;
 
     async function fetchAll() {
       try {
-        const pipelineRes = await fetch(`${API}/player/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`, { signal: AbortSignal.timeout(250_000) });
+        const pipelineRes = await fetch(`${API}/player/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(250_000)]) });
         if (!pipelineRes.ok) throw new Error(pipelineRes.status === 404 ? 'summonerNotFound' : 'loadFailed');
         const pipelineData = await pipelineRes.json();
         setPipeline(pipelineData);
+        setLoadingStep(1);
 
         const puuid = pipelineData.summoner.puuid;
 
         const [nemesisRes, championsRes] = await Promise.all([
-          fetch(`${API}/nemesis/${puuid}`, { signal: AbortSignal.timeout(30_000) }),
-          fetch(`${API}/player/champions/${puuid}`, { signal: AbortSignal.timeout(30_000) }),
+          fetch(`${API}/nemesis/${puuid}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) }),
+          fetch(`${API}/player/champions/${puuid}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) }),
         ]);
         if (!nemesisRes.ok || !championsRes.ok) throw new Error('loadFailed');
 
@@ -225,10 +209,11 @@ export default function SummonerPage() {
 
         setNemesis(nemesisData);
         setChampions(championsData);
-        setProgress(100);
+        setLoadingStep(2);
 
-        setTimeout(() => setLoading(false), 400);
+        finishTimer = setTimeout(() => setLoading(false), 400);
       } catch (error: unknown) {
+        if (controller.signal.aborted) return;
         const message = error instanceof Error ? error.message : '';
         setErrorKey(message === 'summonerNotFound' ? 'summonerNotFound' : 'loadFailed');
         setLoading(false);
@@ -237,8 +222,8 @@ export default function SummonerPage() {
 
     fetchAll();
     return () => {
-      clearInterval(stepInterval);
-      clearInterval(progInterval);
+      controller.abort();
+      clearTimeout(finishTimer);
     };
   }, [gameName, tagLine]);
 
@@ -314,35 +299,8 @@ export default function SummonerPage() {
 
   if (loading || errorKey) {
     return (
-      <div className="loading-root">
-        <LanguageToggle
-          language={language}
-          label={t.common.switchLanguage}
-          onToggle={toggleLanguage}
-        />
-
-        <div className="bg-overlay" />
-        <div className="bg-grid" />
-        {errorKey ? (
-          <div className="loading-content">
-            <p className="error-text">{dashboard.errors[errorKey]}</p>
-            <Link href="/" className="back-link"><span aria-hidden="true">&larr;</span> {t.common.back}</Link>
-          </div>
-        ) : (
-          <div className="loading-content">
-            <p className="loading-name">{gameName}<span className="loading-tag">#{tagLine}</span></p>
-            <div className="loading-title-wrap">
-              <h1 className="loading-title">NEMESIS</h1>
-              <div className="loading-pulse" />
-            </div>
-            <p className="loading-step">{dashboard.loadingSteps[LOADING_STEPS[loadingStep]]}</p>
-            <div className="progress-track">
-              <div className="progress-bar" style={{ width: `${progress}%` }} />
-            </div>
-          </div>
-        )}
-        <Style />
-      </div>
+      <ProfileLoading gameName={gameName} tagLine={tagLine} step={loadingStep}
+        errorKey={errorKey} language={language} onToggle={toggleLanguage} />
     );
   }
 
@@ -639,7 +597,7 @@ function Style() {
 
       * { box-sizing: border-box; margin: 0; padding: 0; }
 
-      .loading-root, .dash-root {
+      .dash-root {
         font-variant-numeric: lining-nums tabular-nums;
         min-height: 100vh;
         background: #030A0F;
@@ -670,77 +628,6 @@ function Style() {
         z-index: 0;
       }
 
-      .loading-content {
-        position: relative;
-        z-index: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        min-height: 100vh;
-        gap: 1.5rem;
-        padding: 2rem;
-      }
-
-      .loading-name {
-        font-size: 0.85rem;
-        letter-spacing: 0.2em;
-        color: #5B5A56;
-        text-transform: uppercase;
-      }
-
-      .loading-tag { color: #3A3935; }
-
-      .loading-title-wrap {
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-
-      .loading-title {
-        font-family: 'Cinzel', serif;
-        font-size: clamp(4rem, 12vw, 8rem);
-        font-weight: 900;
-        color: #C89B3C;
-        text-shadow: 0 0 60px rgba(200,155,60,0.5);
-        animation: pulse 2s ease-in-out infinite;
-      }
-
-      .loading-pulse {
-        position: absolute;
-        inset: -20px;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(200,155,60,0.15) 0%, transparent 70%);
-        animation: pulse 2s ease-in-out infinite;
-      }
-
-      @keyframes pulse {
-        0%, 100% { opacity: 1; transform: scale(1); }
-        50% { opacity: 0.6; transform: scale(0.97); }
-      }
-
-      .loading-step {
-        font-size: 0.8rem;
-        letter-spacing: 0.15em;
-        color: #5B5A56;
-        text-transform: uppercase;
-      }
-
-      .progress-track {
-        width: 280px;
-        height: 2px;
-        background: rgba(200,155,60,0.1);
-        border-radius: 2px;
-        overflow: hidden;
-      }
-
-      .progress-bar {
-        height: 100%;
-        background: #C89B3C;
-        transition: width 0.1s linear;
-        box-shadow: 0 0 8px rgba(200,155,60,0.6);
-      }
 
       .error-text { color: #C84B4B; font-size: 1rem; }
 

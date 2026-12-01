@@ -22,7 +22,7 @@ export const translations = {
       eyebrow: "Identify Your",
       title: "Nemesis",
       subtitleLine1: "Discover your weak spots in League of Legends.",
-      subtitleLine2: "Face your nemeses. Improve.",
+      subtitleLine2: "Face your nemesis. Improve.",
       search: "Search",
       hint: "Enter your Riot ID in the Name#TAG format",
       placeholder: "PlayerName#BR1",
@@ -33,9 +33,10 @@ export const translations = {
     },
     summoner: {
       loadingSteps: {
+        syncingMatches: "Syncing ranked matches...",
         locatingSummoner: "Locating summoner...",
         analyzingMatches: "Analyzing matches...",
-        calculatingNemeses: "Calculating nemeses...",
+        calculatingNemeses: "Calculating nemesis...",
         preparingDashboard: "Preparing dashboard...",
       },
       errors: {
@@ -100,7 +101,7 @@ export const translations = {
       eyebrow: "Identifique seu",
       title: "Nemesis",
       subtitleLine1: "Descubra seus pontos fracos no League of Legends.",
-      subtitleLine2: "Enfrente seus nemeses. Evolua.",
+      subtitleLine2: "Enfrente seu nemesis. Evolua.",
       search: "Buscar",
       hint: "Digite seu Riot ID no formato Nome#TAG",
       placeholder: "NomeDoJogador#BR1",
@@ -111,9 +112,10 @@ export const translations = {
     },
     summoner: {
       loadingSteps: {
+        syncingMatches: "Sincronizando partidas ranqueadas...",
         locatingSummoner: "Localizando invocador...",
         analyzingMatches: "Analisando partidas...",
-        calculatingNemeses: "Calculando nemeses...",
+        calculatingNemeses: "Calculando nemesis...",
         preparingDashboard: "Preparando dashboard...",
       },
       errors: {

@@ -1,0 +1,27 @@
+.brand { font: 700 1.25rem 'Cinzel', serif; color: #dfbd73; margin-bottom: 2rem; text-align: center; }
+.identity { display: flex; align-items: center; gap: 1rem; padding: 1.25rem 0; border-top: 1px solid #b1c4c42b; border-bottom: 1px solid #b1c4c42b; margin-bottom: 2rem; }
+.avatar { flex-shrink: 0; display: grid; place-items: center; width: 56px; height: 56px; background: #182c32; border: 1px solid #c8aa68; border-radius: 6px; color: #e0bd77; font: 700 1.2rem 'Cinzel', serif; }
+.player { min-width: 0; flex: 1; }
+.player h1 { font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; line-height: 1.5; }
+.player > span { color: #a6bbc1; font-size: .8rem; }
+.queue { color: #b8c9ca; font-size: .6rem; white-space: nowrap; }
+.status { color: #eee2c5; font-size: .9rem; font-weight: 600; margin-bottom: 1rem; }
+.progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 1.5rem; }
+.progress > span { height: 4px; border-radius: 2px; background: #aec5c524; overflow: hidden; }
+.progress > .complete { background: #73bfa0; }
+.progress > .current { position: relative; background: #d7b46b44; }
+.current::after { content: ''; position: absolute; inset: 0; background: #e0bd77; transform-origin: left; animation: scanning 1.8s ease-in-out infinite; }
+.steps { list-style: none; }
+.steps li { display: flex; align-items: center; gap: 1rem; min-height: 60px; border-bottom: 1px solid #b1c4c41c; color: #96a9ae; font-size: .8rem; }
+.number { font-size: .7rem; font-variant-numeric: tabular-nums; width: 24px; flex-shrink: 0; }
+.steps .active { color: #f0dfb6; }
+.steps .done { color: #9acbb7; }
+.spinner { margin-left: auto; flex-shrink: 0; width: 16px; height: 16px; border: 2px solid #d7b46b33; border-top-color: #dfbd73; border-radius: 50%; animation: spin 1s linear infinite; }
+.back { align-self: center; display: inline-flex; gap: .65rem; margin-top: 2rem; padding: .75rem 1rem; color: #c2d0d4; font-size: .8rem; text-decoration: none; }
+.back:hover { color: #e4c986; }
+.back:focus-visible { outline: 2px solid #dfbd73; outline-offset: 3px; }
+.error { color: #ffb0b2; border-left: 2px solid #e58588; padding: 1rem; background: #291b1e; }
+@keyframes scanning { 0%, 100% { transform: scaleX(.2); opacity: .6; } 50% { transform: scaleX(1); opacity: 1; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .current::after, .spinner { animation: none; } }
+@media (max-width: 480px) { .queue { display: none; } .player h1 { font-size: 1rem; } .identity { gap: .75rem; } }
